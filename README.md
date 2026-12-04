@@ -94,22 +94,23 @@ User Output (Text)
 ---
 
 ## 6. Data Encoding Methodology
-Each character is mapped to a specific frequency range. The transmission uses sequential tones with fixed duration. A delimiter tone may be used to indicate message boundaries.
+AcouChat uses binary frequency-shift keying (BFSK):
 
-Key parameters:
-- Frequency range: Human-audible spectrum
-- Tone duration: Fixed-length intervals
-- Sampling rate: Browser default audio rate
+- **MARK (1):** 2200 Hz, **SPACE (0):** 1200 Hz, phase-continuous
+- **Pilot tone:** 1700 Hz for 0.8 s before every transmission, used to detect a signal and lock the bit clock
+- **Bit duration:** 80 ms (12.5 bit/s). Files from the first version (150 ms bits) can still be decoded.
+- **Packet:** `SYNC(0xAB) · TYPE · LENGTH(16 bit) · PAYLOAD · CRC-16/CCITT · END(0xFE)`
 
 ---
 
 ## 7. Decoding Strategy
-The receiver continuously samples microphone input and performs frequency-domain analysis. Detected dominant frequencies are mapped back to characters using a predefined lookup table.
+Raw microphone samples are captured with an AudioWorklet, with the browser's echo cancellation, noise suppression and automatic gain turned off, because these destroy steady tones. The signal is band-limited to 900–2600 Hz. Goertzel filters then measure the share of energy at each frequency, so detection does not depend on volume. The end of the pilot tone fixes the bit clock with about 4 ms precision. After that, every bit is sampled at fixed sample offsets (skipping the first 20% of each bit to reject room echo), so timing never drifts. The same decoder is used for live links and WAV files.
 
-Potential decoding challenges:
-- Background noise
-- Frequency overlap
-- Hardware limitations
+The live protocol is half-duplex and includes:
+- **Handshake:** ephemeral ECDH P-256 keys (compressed to 33 bytes), HKDF-SHA-256, AES-256-GCM session key, and a 6-digit safety code that both users can compare
+- **Delivery confirmation:** every message is acknowledged. Unconfirmed messages are resent automatically, and duplicates are suppressed.
+- **Collision avoidance:** a device waits while another transmission is on the air
+- **Disconnect notice:** the other side is told when a call ends
 
 ---
 
@@ -164,17 +165,17 @@ npm run dev
 ---
 
 ## 12. Limitations
-- Susceptible to ambient noise
-- No advanced error correction
-- Limited character set
-- Short communication distance
+- Low data rate (about 12.5 bit/s), so connecting takes around a minute and short messages are best
+- Susceptible to loud ambient noise (errors are detected by CRC and fixed by retransmission, not corrected)
+- Short communication distance (best within about 1–2 m at high volume)
 
 ---
 
 ## 13. Security Considerations
-- No encryption implemented
-- Audio signals are publicly audible
-- Suitable only for non-sensitive data
+- Live chats are end-to-end encrypted with a fresh key per call (forward secrecy). Compare the safety code shown on both devices to rule out a man-in-the-middle.
+- WAV files with a password use PBKDF2-SHA-256 (310,000 iterations) and AES-256-GCM. **Files without a password are only obfuscated:** anyone with AcouChat can read them.
+- Audio signals are audible, so others can tell that a transmission is taking place, even though they cannot read it.
+- Nothing is stored. Only the language and theme preferences are kept in the browser.
 
 ---
 
@@ -193,11 +194,9 @@ This project is suitable for:
 ---
 
 ## 16. Future Improvements
-- Error detection and correction
-- Adaptive frequency selection
-- Noise filtering algorithms
+- Forward error correction
+- Adaptive frequency selection and bit rate
 - Support for binary data
-- Encryption layer
 
 ---
 

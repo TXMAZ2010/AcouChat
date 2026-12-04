@@ -1,23 +1,30 @@
-
-export enum AppState {
-  IDLE = 'IDLE',
-  SETUP = 'SETUP', // Entering user name
-  WAITING = 'WAITING', // Online, waiting for peer or handshake
-  HANDSHAKE = 'HANDSHAKE',
-  CONNECTED = 'CONNECTED',
-  SENDING = 'SENDING',
-  RECEIVING = 'RECEIVING',
-  ERROR = 'ERROR'
-}
-
 export enum PacketType {
   HANDSHAKE_INIT = 0x01,
   HANDSHAKE_RESP = 0x02,
   DATA_MSG = 0x03,
-  RETRY_REQ = 0x04,
   DISCONNECT = 0x05,
-  VAULT_ENTRY = 0x10
+  ACK = 0x06,
+  VAULT_ENTRY = 0x10,
 }
+
+export type LinkState = 'offline' | 'waiting' | 'handshake' | 'connected';
+
+export type Activity = 'idle' | 'lineBusy' | 'sending' | 'awaitingAck' | 'responding' | 'disconnecting';
+
+export interface ProtocolSnapshot {
+  link: LinkState;
+  activity: Activity;
+  /** True while a transmission from someone else is being received. */
+  carrier: boolean;
+  peerName: string;
+  /** Short code both sides can compare to rule out a man-in-the-middle. */
+  safetyCode: string;
+  connectedAt: number | null;
+}
+
+export type NoticeCode = 'NO_RESPONSE' | 'PEER_DISCONNECTED' | 'LINK_ESTABLISHED';
+
+export type MessageStatus = 'sending' | 'delivered' | 'received' | 'failed';
 
 export interface Message {
   id: string;
@@ -25,5 +32,5 @@ export interface Message {
   text: string;
   senderName?: string;
   timestamp: number;
-  status: 'sending' | 'delivered' | 'received' | 'error';
+  status: MessageStatus;
 }
